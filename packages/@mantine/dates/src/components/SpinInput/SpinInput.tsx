@@ -6,9 +6,8 @@ interface SpinInputProps extends Omit<React.ComponentProps<'input'>, 'onChange' 
   value: number | null;
   min: number;
   max: number;
-  inputMax?: number;
+  typingMax?: number;
   onChange: (value: number | null) => void;
-  onTypedChange?: (value: number) => void;
   focusable: boolean;
   step: number;
   onNextInput?: () => void;
@@ -18,6 +17,7 @@ interface SpinInputProps extends Omit<React.ComponentProps<'input'>, 'onChange' 
   disableAutoAdvance?: boolean;
   padValue?: (value: number) => string;
   maxDigits?: number;
+  separator?: string;
 }
 
 const getMaxDigit = (max: number) => Number(max.toFixed(0)[0]);
@@ -26,9 +26,8 @@ export function SpinInput({
   value,
   min,
   max,
-  inputMax = max,
+  typingMax = max,
   onChange,
-  onTypedChange,
   focusable,
   step,
   onNextInput,
@@ -40,6 +39,7 @@ export function SpinInput({
   disableAutoAdvance = false,
   padValue,
   maxDigits,
+  separator,
   ref,
   ...others
 }: SpinInputProps) {
@@ -47,7 +47,7 @@ export function SpinInput({
   const mergedRef = useMergedRef(inputRef, ref);
   const emittedValueRef = useRef<number | null | undefined>(undefined);
   const hasMax = Number.isFinite(max);
-  const maxDigit = Number.isFinite(inputMax) ? getMaxDigit(inputMax) : Infinity;
+  const maxDigit = Number.isFinite(typingMax) ? getMaxDigit(typingMax) : Infinity;
   const arrowsMax = hasMax ? max + 1 - step : max;
 
   const emitChange = (newValue: number | null) => {
@@ -77,14 +77,13 @@ export function SpinInput({
       for (let i = 0; i < clearValue.length; i += 1) {
         const digit = clearValue.charCodeAt(i) - 48;
         const next = parsedValue * 10 + digit;
-        parsedValue = next > inputMax ? digit : next;
+        parsedValue = next > typingMax ? digit : next;
       }
 
       const clampedValue =
-        allowTemporaryZero && parsedValue === 0 && min > 0 ? 0 : clamp(parsedValue, min, inputMax);
+        allowTemporaryZero && parsedValue === 0 && min > 0 ? 0 : clamp(parsedValue, min, typingMax);
 
-      emittedValueRef.current = clampedValue;
-      (onTypedChange ?? onChange)(clampedValue);
+      emitChange(clampedValue);
 
       if (maxDigits && clearValue.length >= maxDigits) {
         onNextInput?.();
@@ -99,11 +98,26 @@ export function SpinInput({
       return;
     }
 
-    if (event.key === '0' || event.key === 'Num0') {
-      const { selectionStart, selectionEnd, value: inputValue } = event.currentTarget;
-      const isEntireValueSelected =
-        inputValue.length > 0 && selectionStart === 0 && selectionEnd === inputValue.length;
+    const { selectionStart, selectionEnd, value: inputValue } = event.currentTarget;
+    const isEntireValueSelected =
+      inputValue.length > 0 && selectionStart === 0 && selectionEnd === inputValue.length;
 
+    if (
+      event.key.length === 1 &&
+      event.key === separator &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault();
+      if (value !== null && !isEntireValueSelected) {
+        onNextInput?.();
+      }
+      return;
+    }
+
+    if (event.key === '0' || event.key === 'Num0') {
       if (value === 0 && !isEntireValueSelected) {
         event.preventDefault();
         onNextInput?.();
@@ -163,7 +177,6 @@ export function SpinInput({
       aria-valuemin={min}
       aria-valuemax={hasMax ? max : undefined}
       aria-valuenow={value === null ? 0 : value}
-      aria-invalid={(inputMax > max && value !== null && value > max) || undefined}
       data-empty={value === null || undefined}
       inputMode="numeric"
       placeholder={placeholder}
@@ -178,7 +191,13 @@ export function SpinInput({
         event.stopPropagation();
         event.currentTarget.select();
       }}
-      onMouseDown={(event) => event.stopPropagation()}
+      onMouseDown={(event) => {
+        event.stopPropagation();
+        if (event.button === 0) {
+          event.preventDefault();
+          event.currentTarget.focus();
+        }
+      }}
       {...others}
     />
   );
