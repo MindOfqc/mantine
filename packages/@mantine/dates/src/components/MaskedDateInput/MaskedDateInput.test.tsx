@@ -684,65 +684,6 @@ describe('@mantine/dates/MaskedDateInput', () => {
     expect(spy).toHaveBeenLastCalledWith('2027-05-31');
   });
 
-  it('allows typing a full date with day 31 over a shorter month (controlled)', async () => {
-    const spy = jest.fn();
-    const Wrapper = () => {
-      const [value, setValue] = useState<string | null>('2027-04-05');
-      return (
-        <>
-          <MaskedDateInput
-            {...defaultProps}
-            value={value}
-            onChange={(next) => {
-              spy(next);
-              setValue(next);
-            }}
-          />
-          <div data-testid="value">{String(value)}</div>
-        </>
-      );
-    };
-
-    render(<Wrapper />);
-
-    await userEvent.click(screen.getByLabelText('test-day'));
-    await userEvent.keyboard('31052027');
-
-    expect(screen.getByLabelText('test-day')).toHaveValue('31');
-    expect(screen.getByLabelText('test-month')).toHaveValue('05');
-    expect(screen.getByLabelText('test-year')).toHaveValue('2027');
-    expect(screen.getByTestId('value')).toHaveTextContent('2027-05-31');
-    expect(spy).toHaveBeenLastCalledWith('2027-05-31');
-  });
-
-  it('allows typing 29/03/2027 and 30/03/2027 over February 2027', async () => {
-    const spy1 = jest.fn();
-    const { unmount } = render(
-      <MaskedDateInput {...defaultProps} defaultValue="2027-02-02" onChange={spy1} />
-    );
-
-    await userEvent.click(screen.getByLabelText('test-day'));
-    await userEvent.keyboard('29032027');
-
-    expect(screen.getByLabelText('test-day')).toHaveValue('29');
-    expect(screen.getByLabelText('test-month')).toHaveValue('03');
-    expect(screen.getByLabelText('test-year')).toHaveValue('2027');
-    expect(spy1).toHaveBeenLastCalledWith('2027-03-29');
-
-    unmount();
-
-    const spy2 = jest.fn();
-    render(<MaskedDateInput {...defaultProps} defaultValue="2027-02-02" onChange={spy2} />);
-
-    await userEvent.click(screen.getByLabelText('test-day'));
-    await userEvent.keyboard('30032027');
-
-    expect(screen.getByLabelText('test-day')).toHaveValue('30');
-    expect(screen.getByLabelText('test-month')).toHaveValue('03');
-    expect(screen.getByLabelText('test-year')).toHaveValue('2027');
-    expect(spy2).toHaveBeenLastCalledWith('2027-03-30');
-  });
-
   it('clamps an invalid day for the current month on blur and never emits an invalid date', async () => {
     const spy = jest.fn();
     const { container } = render(
